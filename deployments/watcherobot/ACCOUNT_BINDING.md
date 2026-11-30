@@ -14,6 +14,10 @@
 | list_account_devices / get_account_device_link | authenticated + 当前 owner | 当前设备、版本及连接授权 |
 | bootstrap_account_device_v3 | anon + 设备 HMAC | 证明已有旧密钥，返回签名版本；不改变 owner，不返回密钥 |
 | account_device_status_v3 | anon + 随机区域挑战 | 设备验证用 active/revoked 签名；不返回密钥或 owner |
+| bind_account_device | authenticated | 严格校验 64 位设备生成 `link_key`，同一事务锁下原子替换旧 owner/旧设备绑定并写 `credential_history` |
+| unlink_my_device | authenticated + 当前 owner | 单一 `(text, text)` 签名，删除绑定、递增 `owner_epochs` 与 `enrollment_roots.generation`（防在途 v3 票据回魂），支持原 owner 幂等重试 |
+| unlink_device_by_key | anon / authenticated + 设备 `link_key` | 设备恢复出厂时按设备编号和当前 64 位密钥原子解绑云端记录并记录 `factory_reset` |
+| delete_my_account | authenticated + 双活会话密码复核 | 校验原会话与 5 分钟内新密码会话，递增受影响设备 `enrollment_roots.generation`，清理 `binding_events` 并删除 `auth.users`（级联删会话与当前绑定，保留 `credential_history` 供设备吊销） |
 
 ACK 和 commit 使用相同事务锁顺序；唯一约束同时限制一个 owner 一个设备，以及一个设备一个 owner。设备/owner epoch 阻止旧候选覆盖新绑定。重复成功 ACK 和 commit 幂等，已被替代的旧请求失败关闭。
 
